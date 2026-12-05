@@ -1,11 +1,11 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>聽讀小遊戲</title>
 <style>
-@font-face{font-family:Cubic11;src:url(data:font/woff2;base64,__FONT__) format('woff2');}
-:root{--ink:#2a2a2e;--pill:rgba(38,38,42,.88);--wood:#d8c29d;--wood2:#c9b086;--seam:#a88c63;--panel:#fffaf0}
+@font-face{font-family:Cubic11;src:url(Cubic_11.woff2) format('woff2');}
+:root{--ink:#2a2a2e;--pill:rgba(38,38,42,.88);--wood:#d8c29d;--wood2:#c9b086;--seam:#a88c63;--panel:#fffaf0;--ok:#2f6e4a;--bad:#c8553d}
 *{box-sizing:border-box;font-family:Cubic11,monospace;-webkit-font-smoothing:none}
 body{margin:0;min-height:100vh;background:#1f1f22;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:26px}
-.win{width:min(880px,94vw);border:6px solid #3d3d42;border-radius:22px;overflow:hidden;box-shadow:0 0 0 4px #121214;
+.win{width:min(960px,96vw);border:6px solid #3d3d42;border-radius:22px;overflow:hidden;box-shadow:0 0 0 4px #121214;
  background:repeating-linear-gradient(90deg,var(--wood) 0 40px,var(--wood2) 40px 42px,var(--wood) 42px 82px,var(--seam) 82px 84px)}
 .bar{margin:14px 14px 0;display:inline-flex;align-items:center;gap:10px;background:var(--pill);color:#fff;border-radius:999px;padding:6px 18px 6px 8px;font-size:22px}
 .body{padding:22px 28px 28px;min-height:440px;display:flex;flex-direction:column;gap:18px}
@@ -35,8 +35,18 @@ input{font-size:28px;border:4px solid var(--ink);border-radius:14px;padding:10px
 .ed textarea,.ed select,.ed input{font-size:20px;border:3px solid var(--ink);border-radius:10px;padding:6px 10px;background:#fff;width:100%}
 .ed .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs .btn.on,.row .btn.on{background:#c8553d}
 .btn.sm{font-size:18px;padding:6px 14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hud{margin:8px 14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--pill);color:#fff;border-radius:999px;padding:6px 12px;font-size:16px}
+.hud .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block}
+.hud .dot.on{background:#3dba6a}
+.hud .btn{font-size:16px;padding:4px 12px}
+.reader{background:var(--panel);border:4px solid var(--ink);border-radius:14px;padding:16px 18px;max-height:46vh;overflow:auto;font-size:22px;line-height:1.75}
+.reader p{margin:0 0 1em}
+.timer{font-size:32px}
 </style></head><body>
-<div class="win"><div class="bar" id="bar"></div><div class="body" id="app"></div></div>
+<div class="win"><div class="bar" id="bar"></div><div class="hud" id="hud"></div><div class="body" id="app"></div></div>
+<script src="muse.js"></script>
+<script src="session.js"></script>
 <script>
 /* ===================== 題目資料（直接改這裡） =====================
    type: tf=是非, mc=四選一, kw=關鍵字配對, inf=推論
@@ -44,15 +54,17 @@ input{font-size:28px;border:4px solid var(--ink);border-radius:14px;padding:10px
    兩份正式卷：股癌 EP519、曼報 EP59。題幹不寫「聽／讀／文中」，同一份卷可給聽或讀用。 */
 const PAPER_ZH={guai:"股癌 EP519",manbao:"曼報 EP59"};
 const PACKS={
-  guai_manbao:{id:"guai_manbao",label:"先股癌後曼報",seg1:"guai",seg2:"manbao"},
-  manbao_guai:{id:"manbao_guai",label:"先曼報後股癌",seg1:"manbao",seg2:"guai"}
+  guai_manbao:{id:"guai_manbao",label:"組別 A｜先聽股癌，後讀曼報",seg1:"guai",seg2:"manbao"},
+  manbao_guai:{id:"manbao_guai",label:"組別 B｜先聽曼報，後讀股癌",seg1:"manbao",seg2:"guai"}
 };
 let PACK_ID="guai_manbao";
 try{const p=localStorage.getItem("eeg_pack");if(PACKS[p])PACK_ID=p}catch(e){}
 function pack(){return PACKS[PACK_ID]}
 function paperOf(round){return round==="practice"?"practice":pack()[round]}
 function itemsOf(round){return round==="practice"?ITEMS.practice:ITEMS[paperOf(round)]}
-function roundZh(round){if(round==="practice")return"練習";return (round==="seg1"?"第一段":"第二段")+"｜"+PAPER_ZH[paperOf(round)]}
+function modalityOf(round){return round==="practice"?"":(round==="seg1"?"listen":"read")}
+function roundZh(round){if(round==="practice")return"練習";return (round==="seg1"?"第一段（聽）":"第二段（讀）")+"｜"+PAPER_ZH[paperOf(round)]}
+function roundBtnLabel(r){if(r==="practice")return"練習（無聽讀，熟悉操作）";if(r==="seg1")return"第一段｜聽　"+PAPER_ZH[pack().seg1];return"第二段｜讀　"+PAPER_ZH[pack().seg2]}
 const ITEMS = {
   practice: [
     {type:"tf", q:"（練習）太陽從東邊升起。", opts:["是","否"], answer:0},
@@ -95,7 +107,7 @@ const ITEMS = {
   ],
 };
 /* enableGame2：false 時略過遊戲二（Go/No-Go），流程為 遊戲一 → 完成；CSV 格式不變，只是沒有 G2 列 */
-const CFG = {sound:true, enableGame2:true, itemCapMs:20000, seed:20261025, gng:{main:{n:100,nogo:25}, practice:{n:20,nogo:5}, stimMs:500, isiMs:1000}, gngSec:60};
+const CFG = {sound:true, enableGame2:true, itemCapMs:20000, seed:20261025, baselineMs:120000, gng:{main:{n:100,nogo:25}, practice:{n:20,nogo:5}, stimMs:500, isiMs:1000}, gngSec:60};
 try{const v=+localStorage.getItem("eeg_gng_sec");if(v>=15&&v<=300)CFG.gngSec=v}catch(e){}
 
 let AC=null;function beep(f=880,d=.06,f2=null){if(!CFG.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type="square";o.frequency.setValueAtTime(f,t);if(f2)o.frequency.setValueAtTime(f2,t+d/2);g.gain.setValueAtTime(.08,t);g.gain.setValueAtTime(0,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
@@ -148,23 +160,70 @@ function guide(pose,text){return `<div class="guide"><div class="who">${dude(pos
 const app=document.getElementById("app"),bar=document.getElementById("bar");
 let S={pid:"",round:"",rows:[]};
 function setBar(t){bar.innerHTML=SVG.pet+`<span>${t}</span>`}
-function log(o){S.rows.push(Object.assign({participant_id:S.pid,round:S.round,paper:paperOf(S.round),pack:PACK_ID},o,{timestamp_perf_ms:performance.now().toFixed(1),timestamp_iso:new Date().toISOString()}))}
-function start(){setBar("聽讀小遊戲");S.rows=[];
- app.innerHTML=guide("wave","嗨！我是東吳豆包，今天陪你一起玩。<br>先輸入你的受試者編號吧（不用填名字喔）。")+`<input id="pid" placeholder="例如 P01" value="${S.pid}"><button class="btn o" id="next">${SVG.arrow}下一步</button><div class="small" id="msg"></div><div class="row" style="justify-content:flex-end"><button class="btn sm" id="muse">Muse 2 監測</button><button class="btn sm" id="edit">編輯題目（實驗人員）</button></div>`;
+function log(o){S.rows.push(Object.assign({participant_id:S.pid,round:S.round,paper:paperOf(S.round),pack:PACK_ID,modality:modalityOf(S.round)},o,{timestamp_perf_ms:performance.now().toFixed(1),timestamp_iso:new Date().toISOString()}))}
+function start(){setBar("聽讀小遊戲");S.rows=[];stopMedia();
+ app.innerHTML=guide("wave","嗨！我是東吳豆包，今天陪你一起玩。<br>先輸入你的受試者編號吧（不用填名字喔）。")+`<input id="pid" placeholder="例如 P01" value="${S.pid}"><button class="btn o" id="next">${SVG.arrow}下一步</button><div class="small" id="msg"></div><div class="row" style="justify-content:flex-end"><button class="btn sm" id="edit">編輯題目（實驗人員）</button></div>`;
  document.getElementById("edit").onclick=()=>editor();
- document.getElementById("muse").onclick=()=>{location.href="monitor.html"};
- document.getElementById("next").onclick=()=>{const v=document.getElementById("pid").value.trim();if(!v){document.getElementById("msg").textContent="請先輸入編號";errBeep();return}S.pid=v;pick()}}
-function pick(){setBar("選擇回合");
- const lab=r=>r==="practice"?"練習":roundZh(r);
- app.innerHTML=guide("point",`${S.pid}，歡迎！<br>實驗人員先選題目卷，再選這一回合。`)+
-  `<div class="small">題目卷</div><div class="row">${Object.values(PACKS).map(x=>`<button class="btn sm ${x.id===PACK_ID?"on":""}" data-p="${x.id}">${x.label}</button>`).join("")}</div>`+
-  `<div class="row"><button class="btn" data-r="practice">練習</button><button class="btn g" data-r="seg1">${lab("seg1")}</button><button class="btn b" data-r="seg2">${lab("seg2")}</button></div><button class="btn small" id="back">回上一步</button>`;
+ document.getElementById("next").onclick=()=>{const v=document.getElementById("pid").value.trim();if(!v){document.getElementById("msg").textContent="請先輸入編號";errBeep();return}S.pid=v;pick()}
+ if(window.renderHud)renderHud()}
+function pick(){setBar("選擇組別與回合");
+ app.innerHTML=guide("point",`${S.pid}，歡迎！<br>先選<b>組別</b>（整場固定），再選這一回合。<br>第一段一律<b>聽</b>，第二段一律<b>讀</b>，兩段內容對調。`)+
+  `<div class="small">組別</div><div class="row">${Object.values(PACKS).map(x=>`<button class="btn ${x.id===PACK_ID?"on":""}" data-p="${x.id}">${x.label}</button>`).join("")}</div>`+
+  `<div class="small">這一回合</div><div class="row"><button class="btn" data-r="practice">${roundBtnLabel("practice")}</button><button class="btn g" data-r="seg1">${roundBtnLabel("seg1")}</button><button class="btn b" data-r="seg2">${roundBtnLabel("seg2")}</button></div><button class="btn sm" id="back">回上一步</button>`;
  document.getElementById("back").onclick=start;
  app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{PACK_ID=b.dataset.p;try{localStorage.setItem("eeg_pack",PACK_ID)}catch(e){}pick()});
- app.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{S.round=b.dataset.r;intro1()})}
+ app.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{S.round=b.dataset.r;S.round==="practice"?intro1():readyRound()})}
+function skipBtn(id,label){return `<button class="btn sm" id="${id}">${label}</button>`}
+function stopMedia(){const a=document.getElementById("aud");if(a){try{a.pause()}catch(_){ }a.removeAttribute("src");a.load()}}
+function readyRound(){
+ setBar(roundZh(S.round)+"｜準備");
+ const need=S.round!=="practice";
+ const ok=window.muse&&muse.connected;
+ app.innerHTML=guide("wave",need?(ok?"頭帶已連上。接下來會先靜坐 2 分鐘當基線，<br>再開始"+(S.round==="seg1"?"聽 Podcast":"閱讀逐字稿")+"。":"正式回合請先連接 Muse 2（上方 HUD）。<br>沒連上也可以開始，但這一回合沒有腦波。"):"練習不聽不讀，直接熟悉遊戲。")+
+  `<button class="btn o" id="go">${SVG.arrow}開始這一回合</button>`+
+  (need&&!ok?`<div class="small" id="msg">尚未連線：可按 HUD「連接 Muse 2」，或略過只收行為資料。</div>`:`<div class="small" id="msg"></div>`);
+ document.getElementById("go").onclick=()=>{resetRec();startRec();mark("round_start",PACK_ID+"|"+S.round+"|"+paperOf(S.round)+"|"+modalityOf(S.round));S.round==="practice"?intro1():baseline()}}
+function baseline(){
+ setBar(roundZh(S.round)+"｜基線");
+ mark("baseline_start");
+ const tot=CFG.baselineMs;
+ let t0=performance.now(),tid,doneOnce=false;
+ app.innerHTML=`<h2 class="title">基線 ${fmtClock(tot/1000)}</h2>`+guide("wave","請靜坐、少眨眼、放鬆。這 2 分鐘用來校正腦波。<br>時間到會自動繼續。")+`<div class="timer" id="cd">${fmtClock(tot/1000)}</div>`+skipBtn("skip","略過（實驗人員）");
+ function tick(){const left=Math.max(0,tot-(performance.now()-t0));const el=document.getElementById("cd");if(el)el.textContent=fmtClock(left/1000);if(left<=0)return done();tid=setTimeout(tick,200)}
+ function done(){if(doneOnce)return;doneOnce=true;clearTimeout(tid);mark("baseline_end");stimulus()}
+ document.getElementById("skip").onclick=()=>{mark("baseline_skip");done()}
+ tick()}
+function stimulus(){return S.round==="seg1"?listenPhase():readPhase()}
+function listenPhase(){
+ const paper=paperOf(S.round), m=MATERIALS[paper];
+ setBar(roundZh(S.round));
+ app.innerHTML=`<h2 class="title">聽｜${PAPER_ZH[paper]}</h2>`+guide("point","請戴耳機。開始後請專心聽，不要暫停、不要滑手機。<br>播完會自動進入測驗。")+`<audio id="aud" src="${m.audio}" preload="auto"></audio><div class="timer" id="cd">--:--</div><div class="small" id="msg">音檔載入中…</div><button class="btn o" id="go">${SVG.arrow}開始播放</button>`+skipBtn("skip","略過（實驗人員）");
+ const aud=document.getElementById("aud"), msg=document.getElementById("msg"), go=document.getElementById("go");
+ let playing=false,doneOnce=false;
+ aud.onloadedmetadata=()=>{msg.textContent="長度 "+fmtClock(aud.duration);document.getElementById("cd").textContent=fmtClock(aud.duration)};
+ aud.onerror=()=>{msg.textContent="音檔讀不到。請用「啟動施測.bat」從 localhost 開啟。";errBeep()};
+ aud.ontimeupdate=()=>{if(!playing)return;const el=document.getElementById("cd");if(el)el.textContent=fmtClock(aud.duration-aud.currentTime)};
+ function done(){if(doneOnce)return;doneOnce=true;playing=false;try{aud.pause()}catch(_){}mark("task_end","listen|"+paper);intro1()}
+ aud.onended=done;
+ go.onclick=async()=>{try{await aud.play();playing=true;go.style.display="none";mark("task_start","listen|"+paper);msg.textContent="播放中，請專心聽。"}catch(e){msg.textContent="瀏覽器擋了自動播放，請再按一次開始。";errBeep()}};
+ document.getElementById("skip").onclick=()=>{mark("task_skip","listen|"+paper);done()}}
+async function readPhase(){
+ const paper=paperOf(S.round);
+ setBar(roundZh(S.round));
+ app.innerHTML=`<h2 class="title">讀｜${PAPER_ZH[paper]}</h2>`+guide("point","請用自己的節奏閱讀。時間與音檔等長，時間到會進入測驗。<br>可以捲動，請不要用搜尋。")+`<div class="timer" id="cd">載入中</div><div class="reader" id="rd">載入閱讀稿…</div><div class="small" id="msg"></div><button class="btn o" id="go">${SVG.arrow}開始閱讀</button>`+skipBtn("skip","略過（實驗人員）");
+ const msg=document.getElementById("msg");
+ let dur=0, text="";
+ try{text=await loadScript(paper);dur=await audioDuration(paper)}catch(e){msg.textContent=(e&&e.message)||String(e);errBeep();return}
+ document.getElementById("rd").innerHTML=scriptHtml(text);
+ document.getElementById("cd").textContent=fmtClock(dur);
+ let t0=0,tid,running=false,doneOnce=false;
+ function tick(){const left=Math.max(0,dur*1000-(performance.now()-t0));const el=document.getElementById("cd");if(el)el.textContent=fmtClock(left/1000);if(left<=0)return done();tid=setTimeout(tick,200)}
+ function done(){if(doneOnce)return;doneOnce=true;clearTimeout(tid);running=false;mark("task_end","read|"+paper);intro1()}
+ document.getElementById("go").onclick=()=>{if(running)return;running=true;document.getElementById("go").style.display="none";mark("task_start","read|"+paper);t0=performance.now();msg.textContent="閱讀中。時間到會自動進入測驗。";tick()};
+ document.getElementById("skip").onclick=()=>{mark("task_skip","read|"+paper);done()}}
 function intro1(){setBar(roundZh(S.round)+"｜遊戲一：內容理解");
  const pr=S.round==="practice";app.innerHTML=`<h2 class="title">遊戲一：內容理解${pr?"（練習）":""}</h2>`+guide(pr?"wave":"point",pr?"先來暖身！這幾題跟 Podcast 無關，<br>不計分，熟悉一下怎麼點就好。":"接下來每頁一題，點你覺得對的答案。<br>想不起來也沒關係，時間到會自動跳下一題。")+`<button class="btn o" id="go">${SVG.arrow}開始</button>`;
- document.getElementById("go").onclick=()=>game1(pr?ITEMS.practice:shuffle(itemsOf(S.round),CFG.seed+(S.round==="seg1"?1:2)))}
+ document.getElementById("go").onclick=()=>{if(window.mark)mark("g1_start");game1(pr?ITEMS.practice:shuffle(itemsOf(S.round),CFG.seed+(S.round==="seg1"?1:2)))}}
 function game1(list){let i=0,timer,t0;
  function show(){if(i>=list.length)return CFG.enableGame2?intro2():afterGames();const it=list[i];
   app.innerHTML=`<div class="row"><span class="tag">第 ${i+1} / ${list.length} 題</span><span class="tag">${TYPE_ZH[it.type]}</span><span class="tag" style="margin-left:auto">${SVG.clock}</span></div><div class="qpanel"><h2>${it.q}</h2><div class="opts">${it.opts.map((o,k)=>String(o).trim()?`<button class="btn" data-k="${k}">${o}</button>`:"").join("")}</div></div>`;
@@ -177,7 +236,7 @@ function game1(list){let i=0,timer,t0;
  show()}
 function intro2(){setBar(roundZh(S.round)+"｜遊戲二：專注反應");
  const pr=S.round==="practice";app.innerHTML=`<h2 class="title">遊戲二：專注反應${pr?"（練習）":""}</h2>`+guide("cheer",(pr?"練習的遊戲一完成！":"遊戲一完成了，先深呼吸一下。")+"<br>下一關：看到<b>綠色圓形</b>就馬上按空白鍵，<br>看到<b>紅色叉叉</b>就忍住不要按！")+`<div class="legend row"><span style="transform:scale(.3);width:60px;height:60px;display:inline-flex;align-items:center;justify-content:center">${SVG.go}</span><div>看到綠色圓形：盡快按空白鍵（或點下方按鈕）</div></div><div class="legend row"><span style="transform:scale(.3);width:60px;height:60px;display:inline-flex;align-items:center;justify-content:center">${SVG.nogo}</span><div>看到紅色叉叉：不要按</div></div><button class="btn o" id="go">${SVG.arrow}開始</button>`;
- document.getElementById("go").onclick=game2}
+ document.getElementById("go").onclick=()=>{if(window.mark)mark("g2_start");game2()}}
 function seq(n,nogo,seed){return shuffle(Array(n-nogo).fill("go").concat(Array(nogo).fill("nogo")),seed)}
 function game2(){let g=CFG.gng.practice;if(S.round!=="practice"){const n=Math.max(4,Math.round(CFG.gngSec*1000/(CFG.gng.stimMs+CFG.gng.isiMs)));g={n,nogo:Math.round(n*CFG.gng.main.nogo/CFG.gng.main.n)}}const s=seq(g.n,g.nogo,CFG.seed+99+(S.round==="practice"?1:0));let i=0,onset=0,resp=null,active=false;
  app.innerHTML=`<div class="stage" id="st">${SVG.fix}</div><button class="btn g" id="hit" style="text-align:center">按</button>`;
@@ -193,9 +252,10 @@ function game2(){let g=CFG.gng.practice;if(S.round!=="practice"){const n=Math.ma
    if(S.round==="practice"&&k==="nogo"&&pressed)errBeep();
    i++;trial()},CFG.gng.stimMs+CFG.gng.isiMs)}
  setTimeout(trial,1000)}
-const COLS=["participant_id","round","paper","pack","game","item_no","item_id","item_type","response","correct","rt_ms","timeout","error_type","stim_onset_perf_ms","timestamp_perf_ms","timestamp_iso"];
+const COLS=["participant_id","round","paper","pack","modality","game","item_no","item_id","item_type","response","correct","rt_ms","timeout","error_type","stim_onset_perf_ms","timestamp_perf_ms","timestamp_iso"];
 function csv(){return "\ufeff"+COLS.join(",")+"\n"+S.rows.map(r=>COLS.map(c=>{const v=r[c]??"";return /[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v}).join(",")).join("\n")}
-function download(){const b=new Blob([csv()],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`${S.pid}_${S.round}_${paperOf(S.round)}_${new Date().toISOString().replace(/[:.]/g,"-")}.csv`;document.body.appendChild(a);a.click();a.remove()}
+function downloadGame(){const b=new Blob([csv()],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`${S.pid}_${S.round}_${paperOf(S.round)}_game_${new Date().toISOString().replace(/[:.]/g,"-")}.csv`;document.body.appendChild(a);a.click();a.remove()}
+async function download(){stopRec();downloadGame();if(window.downloadPhysio)await downloadPhysio(S.pid,S.round,paperOf(S.round))}
 
 /* ===== 問卷（可自行修改題目）：NASA-TLX 6 題 0–20，另加兩題 1–7 ===== */
 const SURVEY=[
@@ -210,7 +270,7 @@ const SURVEY=[
 function afterGames(){return S.round==='practice'?end():survey()}
 function survey(){let i=0;setBar(roundZh(S.round)+"｜問卷");
  app.innerHTML=`<h2 class="title">問卷</h2>`+guide("cheer","遊戲都完成了！最後幾題問問你的感受，<br>沒有對錯，照直覺選就好。")+`<button class="btn o" id="go">${SVG.arrow}開始填寫</button>`;
- document.getElementById("go").onclick=show;
+ document.getElementById("go").onclick=()=>{if(window.mark)mark("survey_start");show()};
  function show(){if(i>=SURVEY.length)return end();const it=SURVEY[i];let pick=null;const t0=performance.now();
   const lo=it.min??(it.type==="nasa_tlx"?0:1),hi=it.max??(it.type==="nasa_tlx"?20:7);const n=[];for(let v=lo;v<=hi;v++)n.push(v);
   app.innerHTML=`<div class="row"><span class="tag">第 ${i+1} / ${SURVEY.length} 題</span></div><div class="qpanel"><h2>${it.q}</h2><div class="scale">${n.map(v=>`<button class="btn" data-v="${v}">${v}</button>`).join("")}</div><div class="ends"><span>${it.lo}</span><span>${it.hi}</span></div></div><button class="btn o" id="nx" disabled style="opacity:.4">${SVG.arrow}下一題</button>`;
@@ -273,8 +333,9 @@ function editor(tab="guai"){setBar("編輯題目");
  document.getElementById("imp").onclick=()=>{const f=document.createElement("input");f.type="file";f.accept=".json";f.onchange=()=>f.files[0].text().then(t=>{try{applyBank(JSON.parse(t));localStorage.setItem("eeg_bank",JSON.stringify(bank()));editor(tab);msg("匯入完成並已儲存。")}catch(e){errBeep();msg("檔案格式不對，匯入失敗。")}});f.click()};
  document.getElementById("rst").onclick=()=>{if(!confirm("確定還原成預設題目？目前修改會清掉。"))return;localStorage.removeItem("eeg_bank");PACK_ID="guai_manbao";try{localStorage.setItem("eeg_pack",PACK_ID)}catch(e){}applyBank(JSON.parse(DEF));editor(tab);msg("已還原預設。")};
  app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{collect();PACK_ID=b.dataset.p;try{localStorage.setItem("eeg_pack",PACK_ID)}catch(e){}editor(tab)}); document.getElementById("back").onclick=()=>{collect();start()}}
-function end(){app.innerHTML='';setBar("完成");download();
- app.innerHTML=`<h1 class="title" style="align-self:center">完成，謝謝</h1>`+guide("cheer","辛苦了！這一回合完成囉。<br>資料已經自動下載，請告訴實驗人員。")+`<div class="row" style="justify-content:center"><button class="btn" id="re">再下載一次</button><button class="btn o" id="home">回首頁</button></div>`;
+function end(){app.innerHTML='';setBar("完成");mark("round_end");download();
+ app.innerHTML=`<h1 class="title" style="align-self:center">完成，謝謝</h1>`+guide("cheer","辛苦了！這一回合完成囉。<br>遊戲、腦波、心率、呼吸、標記都會下載，請告訴實驗人員。")+`<div class="row" style="justify-content:center"><button class="btn" id="re">再下載一次</button><button class="btn o" id="home">回首頁</button></div>`;
  document.getElementById("re").onclick=download;document.getElementById("home").onclick=start}
 window.__S=S;window.__CFG=CFG;start();
+if(window.renderHud)renderHud();
 </script></body></html>
