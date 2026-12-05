@@ -33,7 +33,7 @@ input{font-size:28px;border:4px solid var(--ink);border-radius:14px;padding:10px
 .scale .btn.on{background:var(--ink);color:#fff}.ends{display:flex;justify-content:space-between;font-size:20px}
 .ed{background:var(--panel);border:4px solid var(--ink);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;font-size:20px}
 .ed textarea,.ed select,.ed input{font-size:20px;border:3px solid var(--ink);border-radius:10px;padding:6px 10px;background:#fff;width:100%}
-.ed .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs .btn.on{background:#c8553d}
+.ed .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs .btn.on,.row .btn.on{background:#c8553d}
 .btn.sm{font-size:18px;padding:6px 14px}
 </style></head><body>
 <div class="win"><div class="bar" id="bar"></div><div class="body" id="app"></div></div>
@@ -41,21 +41,59 @@ input{font-size:28px;border:4px solid var(--ink);border-radius:14px;padding:10px
 /* ===================== 題目資料（直接改這裡） =====================
    type: tf=是非, mc=四選一, kw=關鍵字配對, inf=推論
    answer: 正確選項的索引（從 0 開始）；是非題選項固定為 ["是","否"]
-   目前全部是「示範題」，請換成依 Podcast 逐字稿出的題目。 */
+   兩份正式卷：股癌 EP519、曼報 EP59。題幹不寫「聽／讀／文中」，同一份卷可給聽或讀用。 */
+const PAPER_ZH={guai:"股癌 EP519",manbao:"曼報 EP59"};
+const PACKS={
+  guai_manbao:{id:"guai_manbao",label:"先股癌後曼報",seg1:"guai",seg2:"manbao"},
+  manbao_guai:{id:"manbao_guai",label:"先曼報後股癌",seg1:"manbao",seg2:"guai"}
+};
+let PACK_ID="guai_manbao";
+try{const p=localStorage.getItem("eeg_pack");if(PACKS[p])PACK_ID=p}catch(e){}
+function pack(){return PACKS[PACK_ID]}
+function paperOf(round){return round==="practice"?"practice":pack()[round]}
+function itemsOf(round){return round==="practice"?ITEMS.practice:ITEMS[paperOf(round)]}
+function roundZh(round){if(round==="practice")return"練習";return (round==="seg1"?"第一段":"第二段")+"｜"+PAPER_ZH[paperOf(round)]}
 const ITEMS = {
   practice: [
     {type:"tf", q:"（練習）太陽從東邊升起。", opts:["是","否"], answer:0},
     {type:"mc", q:"（練習）一週有幾天？", opts:["5","6","7","8"], answer:2},
     {type:"kw", q:"（練習）「台北101」位於哪個城市？請點出關鍵字。", opts:["台中","台北","高雄","花蓮"], answer:1},
   ],
-  seg1: mk("第一段"), seg2: mk("第二段"),
+  guai: [
+    {type:"tf", q:"說話者認為，接「跳樓」單賺到的錢，對他整體部位來說占比很大。", opts:["是","否"], answer:1},
+    {type:"tf", q:"說話者認為在競爭激烈的大型標的上，就算知道營收絕對數字，也不一定賺錢。", opts:["是","否"], answer:0},
+    {type:"tf", q:"說話者表示自己押注 MCU 的猜想每次都成真。", opts:["是","否"], answer:1},
+    {type:"tf", q:"說話者把小型標的的部位控制在整體投資組合中較小的成數。", opts:["是","否"], answer:0},
+    {type:"mc", q:"他用「大盤商擺攤」比喻操作。當大家搶著進來炒股票時，他認為應該怎麼做？", opts:["把手上所有股票一次賣光","送一些籌碼給搶的人，但保住攤車繼續持有","跟著追價、加碼買進","立刻全部停損離場"], answer:1},
+    {type:"mc", q:"在觀察「前面狂追、後面跳樓」的冷門股情緒時，下列哪一項他「沒有」提到？", opts:["成交量的變化","討論區裡大家怎麼罵","有人出來說自己停損了","公司董監事的持股異動"], answer:3},
+    {type:"mc", q:"他認為小型標的交易的賺賠比「非常合理」，主要理由是？", opts:["下檔風險可用方法對沖、上檔近乎無限，可用數倍獲利換 10–20% 的單檔回吐","小型股不會有大空頭風險","小型股流動性比大型股好","小型股的財報數字最容易預測"], answer:0},
+    {type:"mc", q:"他舉「年中之後覺得可以做軟體、AI Agent，即使當時風向是做模型才是王」的例子，主要想說明什麼？", opts:["所有選股都能完全量化","有些判斷很難量化，例如怎麼知道這個故事後面會香","模型公司一定會輸給軟體公司","應該永遠跟隨市場主流風向"], answer:1},
+    {type:"mc", q:"他把哪兩款遊戲歸為「最正宗的魂系」，難度極高？", opts:["黑悟空、劍星","Dark Souls、Elden Ring","黑悟空、Elden Ring","劍星、Dark Souls"], answer:1},
+    {type:"kw", q:"他說自己要當遊樂園裡那個不敢玩雲霄飛車、坐在旁邊幫大家「＿＿＿」的人。", opts:["買門票","拿外套","拍照","排隊"], answer:1},
+    {type:"kw", q:"他說投入小規模標的的感覺，變得有點像是「＿＿＿通關」，而中大型標的有時像是看天吃飯。", opts:["裝備","等級","技巧","資金"], answer:2},
+    {type:"kw", q:"【配對】甲：類魂系　乙：最正宗魂系　丙：靠等級、裝備、資訊差取勝的概念。①Dark Souls／Elden Ring　②黑悟空／劍星　③中大型股的操作", opts:["甲①　乙②　丙③","甲③　乙①　丙②","甲②　乙③　丙①","甲②　乙①　丙③"], answer:3},
+    {type:"inf", q:"他說「如果我今天可以跟過去自己對話，我會覺得這是我可以提早做的東西」。由此最可能推論他認為？", opts:["他後悔做了小型股交易","他覺得早期資金較小時就該更早投入這類情緒交易","他認為小型股只適合資金很大的人","他打算完全放棄大型股"], answer:1},
+    {type:"inf", q:"他反覆強調設定風險值、對沖、控管部位上限。由此最可能推論他對小型股的態度是？", opts:["只要看好就大膽重押，不需停損","在可承受的有限風險下，追求高賠率的機會","因為風險太高，所以只做短線不留倉","完全依賴財報數字來決定"], answer:1},
+    {type:"inf", q:"他說「市場風向轉超快」，前面說 Apple 要死、Tesla 要死，後來又說 Apple 是王。由此最可能推論？", opts:["主流論述會快速反轉，所以光靠跟隨風向不容易勝出，認知與風控更關鍵","Apple 與 Tesla 的股價一定會下跌","市場風向很穩定，可長期預測","應該只投資硬體公司"], answer:0},
+  ],
+  manbao: [
+    {type:"tf", q:"主持人說，他現在把每一頓飯的準備時間拉長到 30 分鐘。", opts:["是","否"], answer:0},
+    {type:"tf", q:"SafetyCulture 是一間美國公司。", opts:["是","否"], answer:1},
+    {type:"tf", q:"第一個產品 iAuditor 名字中的「i」，是因為當時 iPhone 上市了。", opts:["是","否"], answer:0},
+    {type:"tf", q:"這段提到 SafetyCulture 在 2022 年有 10 萬個企業在使用。", opts:["是","否"], answer:1},
+    {type:"mc", q:"主持人認為寫電子報 3、4 年後，會累積什麼問題？", opts:["素材枯竭，不知道寫什麼","累積不必要的自我要求，還投射到對別的內容的評鑑上，讓自己越活越狹窄","讀者減少，收入下降","工作時間太長而無法旅行"], answer:1},
+    {type:"mc", q:"Angela 說，她最後把題目轉向 SafetyCulture，起點是什麼？", opts:["一位投資人的推薦","想找過去節目沒講過的 subsector／應用，因而接觸前線工作人員（frontline worker）相關的題材","公司剛好在澳洲上市","主持人指定要講這家公司"], answer:1},
+    {type:"mc", q:"產品推出三到六個月後，有航空公司向他們提出什麼要求？", opts:["降低訂閱價格","盡快修改規格以配合他們的檢查系統，好讓飛機能起飛","提供免費的硬體設備","把軟體改成只在電腦上使用"], answer:1},
+    {type:"mc", q:"下列哪一項「不是」這段提到的四個產品面向之一？", opts:["Training（教育訓練）","Asset management（資產管理）","人力招募與派遣","Insurance（保險）"], answer:2},
+    {type:"mc", q:"依這段內容，SafetyCulture 的收費模式與 2022 年營收分別是？", opts:["SaaS 依註冊人數收費；營收 1.3 億美元","一次性買斷；營收 1.3 億美元","SaaS 依註冊人數收費；營收 13 億美元","廣告抽成；營收 1,300 萬美元"], answer:0},
+    {type:"kw", q:"Angela 說，SafetyCulture 做的事情，在台灣最常講的詞叫做「＿＿＿」。", opts:["品保品管","環安衛","智慧製造","供應鏈管理"], answer:1},
+    {type:"kw", q:"SafetyCulture 透過收購一間公司，把整個「＿＿＿」流程上線，讓菜鳥看手機 App 就知道工作怎麼做。", opts:["保險","訂購","training","財務報表"], answer:2},
+    {type:"kw", q:"【配對】甲：Training　乙：Asset management　丙：Marketplace。①透過 IoT 追蹤機器運作狀況　②可自訂課程與步驟　③購買安全帽、PPE 等物品", opts:["甲①　乙②　丙③","甲②　乙③　丙①","甲③　乙①　丙②","甲②　乙①　丙③"], answer:3},
+    {type:"inf", q:"Angela 說紙本檢查無法記錄達成率，出事時也無法清楚 pinpoint 是哪個環節。由此最可能推論，數位化的主要價值是？", opts:["降低紙張成本","讓檢查資料可記錄、量化與追溯，出事時能定位問題環節","讓工廠不再需要任何人員","讓產品外觀更吸引人"], answer:1},
+    {type:"inf", q:"產品推出幾個月就有航空公司要求修改規格，才能讓飛機起飛。由此最可能推論，創辦人在那一刻得到什麼啟示？", opts:["這個產品其實沒有人需要","市場確實有真實需求，檢查數位化正在變成客戶流程的一部分","應該放棄 app，改做硬體","航空業是唯一可能的客戶"], answer:1},
+    {type:"inf", q:"Angela 提到工廠面臨嚴峻的缺工，需要好的方式帶領員工做事。由此最可能推論，數位化 training 在缺工情況下的價值是？", opts:["降低對老鳥口耳相傳的依賴，讓新人更快上手且減少錯誤資訊","讓工廠可以完全不雇用新人","讓訓練變得更複雜、更花時間","只對大型工廠有幫助"], answer:0},
+  ],
 };
-function mk(s){const a=[];let n=1;
-  for(let i=0;i<4;i++)a.push({type:"tf",q:`示範題｜${s} 是非題 ${n++}：Podcast 有提到某件事。`,opts:["是","否"],answer:i%2});
-  for(let i=0;i<5;i++)a.push({type:"mc",q:`示範題｜${s} 選擇題 ${n++}：主持人提到的重點是？`,opts:["選項 A","選項 B","選項 C","選項 D"],answer:i%4});
-  for(let i=0;i<3;i++)a.push({type:"kw",q:`示範題｜${s} 關鍵字配對 ${n++}：「＿＿」是本段的關鍵字。`,opts:["關鍵字一","關鍵字二","關鍵字三","關鍵字四"],answer:i});
-  for(let i=0;i<3;i++)a.push({type:"inf",q:`示範題｜${s} 推論題 ${n++}：根據內容，最合理的推論是？`,opts:["推論 A","推論 B","推論 C","推論 D"],answer:(i+1)%4});
-  return a;}
 /* enableGame2：false 時略過遊戲二（Go/No-Go），流程為 遊戲一 → 完成；CSV 格式不變，只是沒有 G2 列 */
 const CFG = {sound:true, enableGame2:true, itemCapMs:20000, seed:20261025, gng:{main:{n:100,nogo:25}, practice:{n:20,nogo:5}, stimMs:500, isiMs:1000}, gngSec:60};
 try{const v=+localStorage.getItem("eeg_gng_sec");if(v>=15&&v<=300)CFG.gngSec=v}catch(e){}
@@ -65,7 +103,6 @@ function errBeep(){if(!CFG.sound)return;try{AC=AC||new (window.AudioContext||win
 document.addEventListener("pointerdown",e=>{try{if(AC&&AC.state==="suspended")AC.resume()}catch(_){}const b=e.target.closest("button,.btn,[data-v],[data-k],[data-t]");if(b&&b.id!=="hit"&&b.id!=="save"&&!b.disabled){beep(880,.06);return}if(e.target.closest(".who"))beep(660,.12,990)},true);
 /* ================================================================ */
 const TYPE_ZH={tf:"是非",mc:"選擇",kw:"關鍵字配對",inf:"推論"};
-const ROUND_ZH={practice:"練習",seg1:"第一段（聽）",seg2:"第二段（讀）"};
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuffle(a,seed){a=a.slice();const r=rng(seed);for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const SVG={
@@ -111,18 +148,22 @@ function guide(pose,text){return `<div class="guide"><div class="who">${dude(pos
 const app=document.getElementById("app"),bar=document.getElementById("bar");
 let S={pid:"",round:"",rows:[]};
 function setBar(t){bar.innerHTML=SVG.pet+`<span>${t}</span>`}
-function log(o){S.rows.push(Object.assign({participant_id:S.pid,round:S.round},o,{timestamp_perf_ms:performance.now().toFixed(1),timestamp_iso:new Date().toISOString()}))}
+function log(o){S.rows.push(Object.assign({participant_id:S.pid,round:S.round,paper:paperOf(S.round),pack:PACK_ID},o,{timestamp_perf_ms:performance.now().toFixed(1),timestamp_iso:new Date().toISOString()}))}
 function start(){setBar("聽讀小遊戲");S.rows=[];
  app.innerHTML=guide("wave","嗨！我是東吳豆包，今天陪你一起玩。<br>先輸入你的受試者編號吧（不用填名字喔）。")+`<input id="pid" placeholder="例如 P01" value="${S.pid}"><button class="btn o" id="next">${SVG.arrow}下一步</button><div class="small" id="msg"></div><button class="btn sm" id="edit" style="align-self:flex-end">編輯題目（實驗人員）</button>`;
  document.getElementById("edit").onclick=()=>editor();
  document.getElementById("next").onclick=()=>{const v=document.getElementById("pid").value.trim();if(!v){document.getElementById("msg").textContent="請先輸入編號";errBeep();return}S.pid=v;pick()}}
 function pick(){setBar("選擇回合");
- app.innerHTML=guide("point",`${S.pid}，歡迎！<br>請照實驗人員的指示，選一個回合。`)+`<div class="row"><button class="btn" data-r="practice">練習</button><button class="btn g" data-r="seg1">第一段（聽）</button><button class="btn b" data-r="seg2">第二段（讀）</button></div><button class="btn small" id="back">回上一步</button>`;
+ const lab=r=>r==="practice"?"練習":roundZh(r);
+ app.innerHTML=guide("point",`${S.pid}，歡迎！<br>實驗人員先選題目卷，再選這一回合。`)+
+  `<div class="small">題目卷</div><div class="row">${Object.values(PACKS).map(x=>`<button class="btn sm ${x.id===PACK_ID?"on":""}" data-p="${x.id}">${x.label}</button>`).join("")}</div>`+
+  `<div class="row"><button class="btn" data-r="practice">練習</button><button class="btn g" data-r="seg1">${lab("seg1")}</button><button class="btn b" data-r="seg2">${lab("seg2")}</button></div><button class="btn small" id="back">回上一步</button>`;
  document.getElementById("back").onclick=start;
+ app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{PACK_ID=b.dataset.p;try{localStorage.setItem("eeg_pack",PACK_ID)}catch(e){}pick()});
  app.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{S.round=b.dataset.r;intro1()})}
-function intro1(){setBar(ROUND_ZH[S.round]+"｜遊戲一：內容理解");
+function intro1(){setBar(roundZh(S.round)+"｜遊戲一：內容理解");
  const pr=S.round==="practice";app.innerHTML=`<h2 class="title">遊戲一：內容理解${pr?"（練習）":""}</h2>`+guide(pr?"wave":"point",pr?"先來暖身！這幾題跟 Podcast 無關，<br>不計分，熟悉一下怎麼點就好。":"接下來每頁一題，點你覺得對的答案。<br>想不起來也沒關係，時間到會自動跳下一題。")+`<button class="btn o" id="go">${SVG.arrow}開始</button>`;
- document.getElementById("go").onclick=()=>game1(S.round==="practice"?ITEMS.practice:shuffle(ITEMS[S.round],CFG.seed+(S.round==="seg1"?1:2)))}
+ document.getElementById("go").onclick=()=>game1(pr?ITEMS.practice:shuffle(itemsOf(S.round),CFG.seed+(S.round==="seg1"?1:2)))}
 function game1(list){let i=0,timer,t0;
  function show(){if(i>=list.length)return CFG.enableGame2?intro2():afterGames();const it=list[i];
   app.innerHTML=`<div class="row"><span class="tag">第 ${i+1} / ${list.length} 題</span><span class="tag">${TYPE_ZH[it.type]}</span><span class="tag" style="margin-left:auto">${SVG.clock}</span></div><div class="qpanel"><h2>${it.q}</h2><div class="opts">${it.opts.map((o,k)=>String(o).trim()?`<button class="btn" data-k="${k}">${o}</button>`:"").join("")}</div></div>`;
@@ -130,10 +171,10 @@ function game1(list){let i=0,timer,t0;
   app.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>done(+b.dataset.k,false));
   timer=setTimeout(()=>done(null,true),CFG.itemCapMs);
   function done(k,to){clearTimeout(timer);const rt=performance.now()-t0;if(S.round==="practice"&&k!==null&&k!==it.answer)errBeep();
-   log({game:"G1_comprehension",item_no:list.indexOf(it)+1,item_id:(ITEMS[S.round]||[]).indexOf(it)+1,item_type:it.type,response:k===null?"":it.opts[k],correct:k===null?0:+(k===it.answer),rt_ms:to?"":rt.toFixed(1),timeout:+to});
+   log({game:"G1_comprehension",item_no:list.indexOf(it)+1,item_id:(itemsOf(S.round)||[]).indexOf(it)+1,item_type:it.type,response:k===null?"":it.opts[k],correct:k===null?0:+(k===it.answer),rt_ms:to?"":rt.toFixed(1),timeout:+to});
    i++;show()}}
  show()}
-function intro2(){setBar(ROUND_ZH[S.round]+"｜遊戲二：專注反應");
+function intro2(){setBar(roundZh(S.round)+"｜遊戲二：專注反應");
  const pr=S.round==="practice";app.innerHTML=`<h2 class="title">遊戲二：專注反應${pr?"（練習）":""}</h2>`+guide("cheer",(pr?"練習的遊戲一完成！":"遊戲一完成了，先深呼吸一下。")+"<br>下一關：看到<b>綠色圓形</b>就馬上按空白鍵，<br>看到<b>紅色叉叉</b>就忍住不要按！")+`<div class="legend row"><span style="transform:scale(.3);width:60px;height:60px;display:inline-flex;align-items:center;justify-content:center">${SVG.go}</span><div>看到綠色圓形：盡快按空白鍵（或點下方按鈕）</div></div><div class="legend row"><span style="transform:scale(.3);width:60px;height:60px;display:inline-flex;align-items:center;justify-content:center">${SVG.nogo}</span><div>看到紅色叉叉：不要按</div></div><button class="btn o" id="go">${SVG.arrow}開始</button>`;
  document.getElementById("go").onclick=game2}
 function seq(n,nogo,seed){return shuffle(Array(n-nogo).fill("go").concat(Array(nogo).fill("nogo")),seed)}
@@ -151,9 +192,9 @@ function game2(){let g=CFG.gng.practice;if(S.round!=="practice"){const n=Math.ma
    if(S.round==="practice"&&k==="nogo"&&pressed)errBeep();
    i++;trial()},CFG.gng.stimMs+CFG.gng.isiMs)}
  setTimeout(trial,1000)}
-const COLS=["participant_id","round","game","item_no","item_id","item_type","response","correct","rt_ms","timeout","error_type","stim_onset_perf_ms","timestamp_perf_ms","timestamp_iso"];
+const COLS=["participant_id","round","paper","pack","game","item_no","item_id","item_type","response","correct","rt_ms","timeout","error_type","stim_onset_perf_ms","timestamp_perf_ms","timestamp_iso"];
 function csv(){return "\ufeff"+COLS.join(",")+"\n"+S.rows.map(r=>COLS.map(c=>{const v=r[c]??"";return /[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v}).join(",")).join("\n")}
-function download(){const b=new Blob([csv()],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`${S.pid}_${S.round}_${new Date().toISOString().replace(/[:.]/g,"-")}.csv`;document.body.appendChild(a);a.click();a.remove()}
+function download(){const b=new Blob([csv()],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`${S.pid}_${S.round}_${paperOf(S.round)}_${new Date().toISOString().replace(/[:.]/g,"-")}.csv`;document.body.appendChild(a);a.click();a.remove()}
 
 /* ===== 問卷（可自行修改題目）：NASA-TLX 6 題 0–20，另加兩題 1–7 ===== */
 const SURVEY=[
@@ -166,7 +207,7 @@ const SURVEY=[
  {id:"self_focus",type:"likert7",q:"整體來說，你覺得自己剛剛有多專心？",lo:"完全不專心",hi:"非常專心",min:1,max:7},
  {id:"topic_familiar",type:"likert7",q:"你對這段 Podcast 的主題原本有多熟悉？",lo:"完全不熟",hi:"非常熟悉",min:1,max:7}];
 function afterGames(){return S.round==='practice'?end():survey()}
-function survey(){let i=0;setBar(ROUND_ZH[S.round]+"｜問卷");
+function survey(){let i=0;setBar(roundZh(S.round)+"｜問卷");
  app.innerHTML=`<h2 class="title">問卷</h2>`+guide("cheer","遊戲都完成了！最後幾題問問你的感受，<br>沒有對錯，照直覺選就好。")+`<button class="btn o" id="go">${SVG.arrow}開始填寫</button>`;
  document.getElementById("go").onclick=show;
  function show(){if(i>=SURVEY.length)return end();const it=SURVEY[i];let pick=null;const t0=performance.now();
@@ -177,8 +218,9 @@ function survey(){let i=0;setBar(ROUND_ZH[S.round]+"｜問卷");
   nx.onclick=()=>{if(pick===null)return;log({game:"Q_survey",item_no:i+1,item_id:it.id,item_type:it.type,response:pick,correct:"",rt_ms:(performance.now()-t0).toFixed(1),timeout:0});i++;show()}}}
 
 /* ===== 題目編輯頁 ===== */
-const DEF=JSON.stringify({practice:ITEMS.practice,seg1:ITEMS.seg1,seg2:ITEMS.seg2,survey:SURVEY});
-function applyBank(b){["practice","seg1","seg2"].forEach(k=>{if(b[k])ITEMS[k]=b[k]});if(b.survey){SURVEY.length=0;b.survey.forEach(x=>SURVEY.push(x))}}
+const BANK_KEYS=["practice","guai","manbao"];
+const DEF=JSON.stringify({practice:ITEMS.practice,guai:ITEMS.guai,manbao:ITEMS.manbao,survey:SURVEY,pack:"guai_manbao"});
+function applyBank(b){BANK_KEYS.forEach(k=>{if(b[k])ITEMS[k]=b[k]});if(b.survey){SURVEY.length=0;b.survey.forEach(x=>SURVEY.push(x))}if(b.pack&&PACKS[b.pack])PACK_ID=b.pack}
 try{const b=localStorage.getItem("eeg_bank");if(b)applyBank(JSON.parse(b))}catch(e){}
 function esc(t){return String(t??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
 
@@ -196,8 +238,8 @@ function readG(c){const g=f=>c.querySelector(`[data-f="${f}"]`);const t=g("type"
  if(t==="tf")opts=["是","否"];else if(t==="kw")opts=g("kwlist")?g("kwlist").value.split("\n").map(x=>x.trim()).filter(Boolean):[];else opts=[...c.querySelectorAll('[data-f="opt"]')].map(x=>x.value.trim());
  const a=g("answer")?+g("answer").value:0;return {type:t,q:g("q").value,opts,answer:Math.max(0,Math.min(Math.max(opts.length-1,0),a))}}
 let editor_bind=()=>{};
-function editor(tab="seg1"){setBar("編輯題目");
- const tabs=[["practice","練習題"],["seg1","第一段（聽）"],["seg2","第二段（讀）"],["survey","問卷"]];
+function editor(tab="guai"){setBar("編輯題目");
+ const tabs=[["practice","練習題"],["guai","股癌 EP519"],["manbao","曼報 EP59"],["survey","問卷"]];
  const list=tab==="survey"?SURVEY:ITEMS[tab];
  const card=(it,n)=>tab==="survey"?
   `<div class="ed" data-n="${n}"><div class="row"><b>第 ${n+1} 題</b><button class="btn sm" data-del="${n}" style="margin-left:auto">刪除</button></div>
@@ -207,13 +249,15 @@ function editor(tab="seg1"){setBar("編輯題目");
   gcard(it,n);
  app.innerHTML=`<div class="row tabs">${tabs.map(([k,v])=>`<button class="btn sm ${k===tab?"on":""}" data-t="${k}">${v}</button>`).join("")}</div>
   <div id="cards" style="display:flex;flex-direction:column;gap:12px;max-height:52vh;overflow:auto">${list.map(card).join("")}</div>
-  <div class="row"><button class="btn sm" id="add">新增一題</button><button class="btn sm g" id="save">儲存</button><button class="btn sm" id="exp">匯出檔案</button><button class="btn sm" id="imp">匯入檔案</button><button class="btn sm" id="rst">還原預設</button><button class="btn sm o" id="back" style="margin-left:auto">回首頁</button></div><div class="row small">專注反應遊戲（正式回合）長度：<input id="gsec" type="number" min="15" max="300" step="5" value="${CFG.gngSec}" style="width:80px"> 秒（15–300，按儲存生效）</div><div class="small" id="msg"></div>`;
+  <div class="row"><button class="btn sm" id="add">新增一題</button><button class="btn sm g" id="save">儲存</button><button class="btn sm" id="exp">匯出檔案</button><button class="btn sm" id="imp">匯入檔案</button><button class="btn sm" id="rst">還原預設</button><button class="btn sm o" id="back" style="margin-left:auto">回首頁</button></div>
+  <div class="row small">題目卷：${Object.values(PACKS).map(x=>`<button class="btn sm ${x.id===PACK_ID?"on":""}" data-p="${x.id}">${x.label}</button>`).join("")}</div>
+  <div class="row small">專注反應遊戲（正式回合）長度：<input id="gsec" type="number" min="15" max="300" step="5" value="${CFG.gngSec}" style="width:80px"> 秒（15–300，按儲存生效）</div><div class="small" id="msg"></div>`;
  const msg=t=>document.getElementById("msg").textContent=t;
  function collect(){const out=[...app.querySelectorAll(".ed")].map(c=>{const g=f=>c.querySelector(`[data-f="${f}"]`).value;
    if(tab==="survey"){const t=g("type");return {id:"q"+(+c.dataset.n+1),type:t,q:g("q"),lo:g("lo"),hi:g("hi"),min:t==="nasa_tlx"?0:1,max:t==="nasa_tlx"?20:7}}
    return readG(c)});
   if(tab==="survey"){SURVEY.length=0;out.forEach(x=>SURVEY.push(x))}else ITEMS[tab]=out}
- function bank(){return {practice:ITEMS.practice,seg1:ITEMS.seg1,seg2:ITEMS.seg2,survey:SURVEY}}
+ function bank(){return {practice:ITEMS.practice,guai:ITEMS.guai,manbao:ITEMS.manbao,survey:SURVEY,pack:PACK_ID}}
  editor_bind=()=>{const c=document.getElementById("cards"),sc=c.scrollTop;editor(tab);document.getElementById("cards").scrollTop=sc};
  if(tab!=="survey")app.querySelectorAll(".ed").forEach(c=>{const re=()=>{const it=readG(c);const ty=c.querySelector('[data-f="type"]').value;
    if(c.dataset.ty&&c.dataset.ty!==ty){if(ty==="tf")it.opts=["是","否"];else if(c.dataset.ty==="tf")it.opts=[];it.answer=0}
@@ -222,12 +266,12 @@ function editor(tab="seg1"){setBar("編輯題目");
  app.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{collect();editor(b.dataset.t)});
  app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{collect();(tab==="survey"?SURVEY:ITEMS[tab]).splice(+b.dataset.del,1);editor(tab)});
  document.getElementById("add").onclick=()=>{collect();(tab==="survey"?SURVEY:ITEMS[tab]).push(tab==="survey"?{type:"likert7",q:"",lo:"",hi:"",min:1,max:7}:{type:"mc",q:"",opts:["","","",""],answer:0});editor(tab);const c=document.getElementById("cards");c.scrollTop=c.scrollHeight};
- document.getElementById("save").onclick=()=>{collect();const gs=Math.round(+document.getElementById("gsec").value);if(!(gs>=15&&gs<=300)){errBeep();msg("專注反應遊戲長度要在 15 到 300 秒之間。");return}CFG.gngSec=gs;localStorage.setItem("eeg_gng_sec",gs);const bad=["practice","seg1","seg2"].flatMap(k=>ITEMS[k].map((it,n)=>(!it.q||it.opts.filter(o=>String(o).trim()).length<2)?`${k} 第 ${n+1} 題`:null)).filter(Boolean);
+ document.getElementById("save").onclick=()=>{collect();const gs=Math.round(+document.getElementById("gsec").value);if(!(gs>=15&&gs<=300)){errBeep();msg("專注反應遊戲長度要在 15 到 300 秒之間。");return}CFG.gngSec=gs;localStorage.setItem("eeg_gng_sec",gs);try{localStorage.setItem("eeg_pack",PACK_ID)}catch(e){}const bad=BANK_KEYS.flatMap(k=>ITEMS[k].map((it,n)=>(!it.q||it.opts.filter(o=>String(o).trim()).length<2)?`${PAPER_ZH[k]||"練習"} 第 ${n+1} 題`:null)).filter(Boolean);
   localStorage.setItem("eeg_bank",JSON.stringify(bank()));beep(1046,.08);msg(bad.length?"已儲存，但這些題目缺題目或少於 2 個選項："+bad.join("、"):"已儲存，這台電腦的瀏覽器之後都會用這份題目。")};
  document.getElementById("exp").onclick=()=>{collect();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(bank(),null,2)],{type:"application/json"}));a.download="題庫.json";a.click();msg("已匯出 題庫.json，可以傳給組員匯入。")};
  document.getElementById("imp").onclick=()=>{const f=document.createElement("input");f.type="file";f.accept=".json";f.onchange=()=>f.files[0].text().then(t=>{try{applyBank(JSON.parse(t));localStorage.setItem("eeg_bank",JSON.stringify(bank()));editor(tab);msg("匯入完成並已儲存。")}catch(e){errBeep();msg("檔案格式不對，匯入失敗。")}});f.click()};
- document.getElementById("rst").onclick=()=>{if(!confirm("確定還原成預設題目？目前修改會清掉。"))return;localStorage.removeItem("eeg_bank");applyBank(JSON.parse(DEF));editor(tab);msg("已還原預設。")};
- document.getElementById("back").onclick=()=>{collect();start()}}
+ document.getElementById("rst").onclick=()=>{if(!confirm("確定還原成預設題目？目前修改會清掉。"))return;localStorage.removeItem("eeg_bank");PACK_ID="guai_manbao";try{localStorage.setItem("eeg_pack",PACK_ID)}catch(e){}applyBank(JSON.parse(DEF));editor(tab);msg("已還原預設。")};
+ app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{collect();PACK_ID=b.dataset.p;try{localStorage.setItem("eeg_pack",PACK_ID)}catch(e){}editor(tab)}); document.getElementById("back").onclick=()=>{collect();start()}}
 function end(){app.innerHTML='';setBar("完成");download();
  app.innerHTML=`<h1 class="title" style="align-self:center">完成，謝謝</h1>`+guide("cheer","辛苦了！這一回合完成囉。<br>資料已經自動下載，請告訴實驗人員。")+`<div class="row" style="justify-content:center"><button class="btn" id="re">再下載一次</button><button class="btn o" id="home">回首頁</button></div>`;
  document.getElementById("re").onclick=download;document.getElementById("home").onclick=start}
