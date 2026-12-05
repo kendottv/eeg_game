@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muse 2 監測（腦波／心率／呼吸）</title>
+<style>
+@font-face{font-family:Cubic11;src:url(Cubic_11.woff2) format("woff2")}
+:root{--ink:#2a2a2e;--pill:rgba(38,38,42,.88);--wood:#d8c29d;--wood2:#c9b086;--seam:#a88c63;--panel:#fffaf0;--ok:#2f6e4a;--bad:#c8553d}
+*{box-sizing:border-box;font-family:Cubic11,monospace;-webkit-font-smoothing:none}
+body{margin:0;min-height:100vh;background:#1f1f22;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:20px}
+.win{width:min(1080px,96vw);border:6px solid #3d3d42;border-radius:22px;overflow:hidden;box-shadow:0 0 0 4px #121214;
+ background:repeating-linear-gradient(90deg,var(--wood) 0 40px,var(--wood2) 40px 42px,var(--wood) 42px 82px,var(--seam) 82px 84px)}
+.bar{margin:14px 14px 0;display:inline-flex;align-items:center;gap:10px;background:var(--pill);color:#fff;border-radius:999px;padding:6px 18px 6px 12px}
+.body{padding:16px 22px 22px;display:flex;flex-direction:column;gap:12px}
+.btn{font-size:18px;background:var(--pill);color:#fff;border:3px solid #111;border-radius:999px;padding:8px 16px;cursor:pointer}
+.btn:active{transform:translateY(2px)}.btn.g{background:var(--ok)}.btn.b{background:#3b5b8a}.btn.r{background:var(--bad)}.btn.on{outline:3px solid #ffe08a}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select{font-size:18px;border:3px solid var(--ink);border-radius:10px;padding:6px 10px;background:var(--panel)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--panel);border:4px solid var(--ink);border-radius:14px;padding:12px 14px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--bad);display:inline-block}
+.dot.on{background:#3dba6a}
+.small{font-size:16px;line-height:1.45}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+canvas{width:100%;height:92px;background:#1a1a1e;border-radius:8px;display:block}
+.chlab{display:flex;justify-content:space-between;font-size:16px;margin-bottom:4px;gap:8px}
+.qbar{height:10px;background:#ddd;border-radius:6px;overflow:hidden;width:90px;flex:none}
+.qbar>i{display:block;height:100%;background:#3dba6a;width:0}
+.warn{color:#7a2a1a;font-size:16px}
+a{color:#3b5b8a}
+.vital{display:flex;flex-direction:column;gap:2px}
+.vital b{font-size:16px;font-weight:normal}
+.vital strong{font-size:42px;font-weight:normal;line-height:1.1}
+.vital span{font-size:16px;opacity:.75}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar"><span id="dot" class="dot"></span><span>Muse 2 監測｜腦波／心率／呼吸</span></div>
+  <div class="body">
+    <div class="row">
+      <button class="btn g" id="btnConnect">連接 Muse 2</button>
+      <button class="btn" id="btnMock">模擬訊號</button>
+      <button class="btn r" id="btnDisc" disabled>中斷</button>
+      <span class="small" id="st">未連線</span>
+    </div>
+    <div class="panel small" id="hint">請用 Chrome 或 Edge。先戴上頭帶、關掉手機 Muse App，再按「連接 Muse 2」。跳出視窗後選 Muse-xxxx。</div>
+    <div class="grid">
+      <div class="panel vital"><b>心率（PPG）</b><strong id="hr">--</strong><span>次／分 · 額前光學，不是心電圖</span><canvas id="cPpg" width="640" height="92"></canvas></div>
+      <div class="panel vital"><b>呼吸（加速度計）</b><strong id="br">--</strong><span>次／分 · 頭帶隨呼吸微動</span><canvas id="cBr" width="640" height="92"></canvas></div>
+    </div>
+    <div class="row">
+      <label>編號 <input id="pid" placeholder="P01" value="P01" style="width:90px"></label>
+      <label>回合
+        <select id="round">
+          <option value="practice">練習</option>
+          <option value="seg1">第一段（聽）</option>
+          <option value="seg2">第二段（讀）</option>
+        </select>
+      </label>
+      <button class="btn b" id="btnRec">開始錄製</button>
+      <button class="btn g" id="btnAll" disabled>下載全部 CSV</button>
+      <button class="btn" id="btnDl" disabled>只下載 EEG</button>
+      <button class="btn" id="btnMkDl" disabled>下載標記</button>
+      <span class="small" id="recinfo">尚未錄製</span>
+    </div>
+    <div class="row small">標記（對齊提案階段）：
+      <button class="btn" data-m="baseline">基線 2 分鐘</button>
+      <button class="btn" data-m="task">聽／讀作業</button>
+      <button class="btn" data-m="g1">遊戲一</button>
+      <button class="btn" data-m="g2">遊戲二</button>
+      <button class="btn" data-m="survey">問卷</button>
+      <button class="btn" data-m="rest">休息</button>
+      <button class="btn" data-m="end">結束</button>
+    </div>
+    <div class="grid" id="plots"></div>
+    <div class="small">EEG 256 Hz（µV）· PPG 64 Hz · IMU ~52 Hz。下載會得到 eeg／ppg／imu／physio／markers 五個檔，時間戳可對齊。ΔRB 仍用離線 MNE 算。</div>
+    <div class="small"><a href="index.html">回聽讀小遊戲</a></div>
+  </div>
+</div>
+<script src="muse.js"></script>
+<script>
+const CH = MUSE_CH, FS = MUSE_FS, PPG_FS = MUSE_PPG_FS, IMU_FS = MUSE_IMU_FS;
+const COLORS = ["#7ec8e3", "#f2c14e", "#8fd19e", "#e89ad3"];
+const CAP = FS * 60 * 90, PPG_CAP = PPG_FS * 60 * 90, IMU_CAP = IMU_FS * 60 * 90, PHY_CAP = 2 * 60 * 90;
+const muse = new MuseMonitor();
+const rec = {
+  on: false, n: 0, nPpg: 0, nImu: 0, nPhy: 0, lastPhy: 0,
+  tp9: new Float32Array(CAP), af7: new Float32Array(CAP),
+  af8: new Float32Array(CAP), tp10: new Float32Array(CAP),
+  t: new Float64Array(CAP),
+  amb: new Float32Array(PPG_CAP), ir: new Float32Array(PPG_CAP), red: new Float32Array(PPG_CAP),
+  tPpg: new Float64Array(PPG_CAP),
+  ax: new Float32Array(IMU_CAP), ay: new Float32Array(IMU_CAP), az: new Float32Array(IMU_CAP),
+  mag: new Float32Array(IMU_CAP), tImu: new Float64Array(IMU_CAP),
+  phyT: new Float64Array(PHY_CAP), phyHr: new Float32Array(PHY_CAP),
+  phyBr: new Float32Array(PHY_CAP), phyIbi: new Float32Array(PHY_CAP),
+  iso0: 0, perf0: 0, markers: []
+};
+const ring = CH.map(() => new Float32Array(FS * 2));
+const ringPpg = new Float32Array(PPG_FS * 4);
+const ringBr = new Float32Array(IMU_FS * 8);
+let ringI = 0, ringPpgI = 0, ringBrI = 0;
+
+const plots = document.getElementById("plots");
+const canvases = [];
+CH.forEach((name, i) => {
+  const d = document.createElement("div");
+  d.className = "panel";
+  d.innerHTML = `<div class="chlab"><b>${name}</b><span id="v${i}">0 µV</span><span class="qbar"><i id="q${i}"></i></span></div><canvas id="c${i}" width="640" height="92"></canvas>`;
+  plots.appendChild(d);
+  canvases.push(d.querySelector("canvas"));
+});
+const cPpg = document.getElementById("cPpg");
+const cBr = document.getElementById("cBr");
+
+function setSt() {
+  const el = document.getElementById("st");
+  const dot = document.getElementById("dot");
+  document.getElementById("btnDisc").disabled = !muse.connected;
+  if (!muse.connected) {
+    el.textContent = muse.error || "未連線";
+    dot.classList.remove("on");
+    return;
+  }
+  dot.classList.add("on");
+  const bat = muse.battery == null ? "" : ` · 電量 ${muse.battery}%`;
+  const extra = (muse.hasPpg ? " · PPG" : " · 無 PPG") + (muse.hasImu ? " · IMU" : " · 無 IMU");
+  el.textContent = `${muse.deviceName} · ${muse.streaming ? Math.round(muse.hz) + " Hz" : "已暫停"} · EEG ${muse.n}${extra}${bat}`;
+}
+
+function fmtBpm(v) { return v == null || !isFinite(v) ? "--" : Math.round(v); }
+
+function maybePhy(t) {
+  if (!rec.on || rec.nPhy >= PHY_CAP) return;
+  if (t - rec.lastPhy < 500 && rec.nPhy) return;
+  rec.lastPhy = t;
+  const k = rec.nPhy++;
+  rec.phyT[k] = t;
+  rec.phyHr[k] = muse.hr == null ? NaN : muse.hr;
+  rec.phyBr[k] = muse.br == null ? NaN : muse.br;
+  rec.phyIbi[k] = muse.ibi == null ? NaN : muse.ibi;
+}
+
+muse.onStatus = setSt;
+muse.onSample = (i, v, tPerf) => {
+  for (let c = 0; c < 4; c++) ring[c][ringI % ring[0].length] = v[c];
+  ringI++;
+  if (rec.on && rec.n < CAP) {
+    const k = rec.n++;
+    rec.tp9[k] = v[0]; rec.af7[k] = v[1]; rec.af8[k] = v[2]; rec.tp10[k] = v[3];
+    rec.t[k] = tPerf;
+  }
+  maybePhy(tPerf);
+};
+muse.onPpg = (i, v, t) => {
+  ringPpg[ringPpgI % ringPpg.length] = muse.ppgWave;
+  ringPpgI++;
+  if (rec.on && rec.nPpg < PPG_CAP) {
+    const k = rec.nPpg++;
+    rec.amb[k] = v[0]; rec.ir[k] = v[1]; rec.red[k] = v[2]; rec.tPpg[k] = t;
+  }
+};
+muse.onAcc = (i, s, mag, t) => {
+  ringBr[ringBrI % ringBr.length] = muse.breathWave;
+  ringBrI++;
+  if (rec.on && rec.nImu < IMU_CAP) {
+    const k = rec.nImu++;
+    rec.ax[k] = s.x; rec.ay[k] = s.y; rec.az[k] = s.z; rec.mag[k] = mag; rec.tImu[k] = t;
+  }
+};
+
+function rms(ch) {
+  const a = ring[ch]; let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * a[i];
+  return Math.sqrt(s / a.length);
+}
+
+function drawRing(cv, buf, idx, color) {
+  const ctx = cv.getContext("2d");
+  const w = cv.width, h = cv.height, n = buf.length;
+  let mx = 1e-6;
+  for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(buf[i]));
+  const scale = (h * 0.42) / mx;
+  ctx.fillStyle = "#1a1a1e"; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#2a2a32"; ctx.beginPath();
+  ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+  ctx.strokeStyle = color; ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = i / (n - 1) * w;
+    const y = h / 2 - buf[(idx + i) % n] * scale;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function draw() {
+  requestAnimationFrame(draw);
+  document.getElementById("hr").textContent = fmtBpm(muse.hr);
+  document.getElementById("br").textContent = fmtBpm(muse.br);
+  const n = ring[0].length, start = ringI;
+  for (let c = 0; c < 4; c++) {
+    const cv = canvases[c], ctx = cv.getContext("2d");
+    const w = cv.width, h = cv.height;
+    ctx.fillStyle = "#1a1a1e"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#2a2a32"; ctx.beginPath();
+    ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    ctx.strokeStyle = COLORS[c]; ctx.beginPath();
+    const scale = h / 200;
+    for (let i = 0; i < n; i++) {
+      const x = i / (n - 1) * w;
+      const y = h / 2 - ring[c][(start + i) % n] * scale;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    const last = ring[c][(start + n - 1) % n];
+    document.getElementById("v" + c).textContent = last.toFixed(1) + " µV";
+    const q = Math.max(0, Math.min(1, 1 - Math.abs(rms(c) - 25) / 80));
+    const bar = document.getElementById("q" + c);
+    bar.style.width = Math.round(q * 100) + "%";
+    bar.style.background = rms(c) > 100 ? "#c8553d" : rms(c) < 4 ? "#c8553d" : "#3dba6a";
+  }
+  drawRing(cPpg, ringPpg, ringPpgI, "#e07a7a");
+  drawRing(cBr, ringBr, ringBrI, "#7ec8e3");
+  if (rec.on) {
+    document.getElementById("recinfo").textContent =
+      `錄製中 ${(rec.n / FS).toFixed(1)} 秒 · EEG ${rec.n} · PPG ${rec.nPpg} · IMU ${rec.nImu}`;
+  }
+}
+draw();
+
+function pid() { return document.getElementById("pid").value.trim() || "Pxx"; }
+function round() { return document.getElementById("round").value; }
+function stampName(kind) {
+  return `${pid()}_${round()}_${kind}_${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
+}
+function isoAt(t) { return new Date(rec.iso0 + (t - rec.perf0)).toISOString(); }
+function enableDl() {
+  const has = rec.n > 0 || rec.nPpg > 0 || rec.nImu > 0;
+  document.getElementById("btnDl").disabled = rec.n === 0;
+  document.getElementById("btnAll").disabled = !has;
+  document.getElementById("btnMkDl").disabled = rec.markers.length === 0;
+}
+
+document.getElementById("btnConnect").onclick = async () => {
+  document.getElementById("hint").textContent = "請在跳出的視窗選擇 Muse 頭帶…";
+  try {
+    await muse.connect();
+    document.getElementById("hint").textContent =
+      "已連線。心率約需靜坐 8–15 秒才穩定；呼吸請坐直少晃。接觸不良時腦波會很大或太平。";
+  } catch (e) {
+    if (e && e.name === "NotFoundError") document.getElementById("hint").textContent = "沒選到裝置。頭帶要開機閃燈，手機 Muse App 要關掉。";
+    else document.getElementById("hint").textContent = muse.error || (e && e.message) || String(e);
+  }
+  setSt();
+};
+document.getElementById("btnMock").onclick = () => {
+  muse.startMock();
+  document.getElementById("hint").textContent = "模擬訊號（心率約 72、呼吸約 15）。正式施測請按「連接 Muse 2」。";
+};
+document.getElementById("btnDisc").onclick = () => muse.disconnect();
+
+document.getElementById("btnRec").onclick = () => {
+  if (!muse.connected) { document.getElementById("hint").textContent = "請先連接或開模擬。"; return; }
+  rec.on = !rec.on;
+  const b = document.getElementById("btnRec");
+  if (rec.on) {
+    if (rec.n === 0 && rec.nPpg === 0) { rec.iso0 = Date.now(); rec.perf0 = performance.now(); }
+    b.textContent = "停止錄製"; b.classList.add("r"); b.classList.remove("b");
+    rec.markers.push({ label: "record_start", t: performance.now(), iso: new Date().toISOString() });
+  } else {
+    b.textContent = "開始錄製"; b.classList.add("b"); b.classList.remove("r");
+    rec.markers.push({ label: "record_stop", t: performance.now(), iso: new Date().toISOString() });
+    enableDl();
+    document.getElementById("recinfo").textContent =
+      `已停 ${(rec.n / FS).toFixed(1)} 秒 · EEG ${rec.n} · PPG ${rec.nPpg} · IMU ${rec.nImu}`;
+  }
+};
+
+document.querySelectorAll("[data-m]").forEach(btn => {
+  btn.onclick = () => {
+    rec.markers.push({ label: btn.dataset.m, t: performance.now(), iso: new Date().toISOString() });
+    document.getElementById("btnMkDl").disabled = false;
+    document.getElementById("hint").textContent = `已標記：${btn.textContent}（${rec.markers[rec.markers.length - 1].iso}）`;
+    btn.classList.add("on");
+    setTimeout(() => btn.classList.remove("on"), 400);
+  };
+});
+
+function saveBlob(parts, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(Array.isArray(parts) ? parts : [parts], { type: "text/csv;charset=utf-8" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function num(v) { return v == null || !isFinite(v) ? "" : (+v).toFixed(3); }
+
+function csvEeg() {
+  const chunks = ["\ufeffparticipant_id,round,sample_i,timestamp_perf_ms,timestamp_iso,TP9,AF7,AF8,TP10\n"];
+  const p = pid(), r = round();
+  let buf = "";
+  for (let i = 0; i < rec.n; i++) {
+    buf += `${p},${r},${i},${rec.t[i].toFixed(2)},${isoAt(rec.t[i])},${rec.tp9[i].toFixed(3)},${rec.af7[i].toFixed(3)},${rec.af8[i].toFixed(3)},${rec.tp10[i].toFixed(3)}\n`;
+    if ((i & 8191) === 8191) { chunks.push(buf); buf = ""; }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+function csvPpg() {
+  const chunks = ["\ufeffparticipant_id,round,sample_i,timestamp_perf_ms,timestamp_iso,ambient,infrared,red\n"];
+  const p = pid(), r = round();
+  let buf = "";
+  for (let i = 0; i < rec.nPpg; i++) {
+    buf += `${p},${r},${i},${rec.tPpg[i].toFixed(2)},${isoAt(rec.tPpg[i])},${rec.amb[i].toFixed(1)},${rec.ir[i].toFixed(1)},${rec.red[i].toFixed(1)}\n`;
+    if ((i & 8191) === 8191) { chunks.push(buf); buf = ""; }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+function csvImu() {
+  const chunks = ["\ufeffparticipant_id,round,sample_i,timestamp_perf_ms,timestamp_iso,acc_x,acc_y,acc_z,acc_mag\n"];
+  const p = pid(), r = round();
+  let buf = "";
+  for (let i = 0; i < rec.nImu; i++) {
+    buf += `${p},${r},${i},${rec.tImu[i].toFixed(2)},${isoAt(rec.tImu[i])},${rec.ax[i].toFixed(6)},${rec.ay[i].toFixed(6)},${rec.az[i].toFixed(6)},${rec.mag[i].toFixed(6)}\n`;
+    if ((i & 8191) === 8191) { chunks.push(buf); buf = ""; }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+function csvPhy() {
+  const p = pid(), r = round();
+  let t = "\ufeffparticipant_id,round,sample_i,timestamp_perf_ms,timestamp_iso,hr_bpm,br_bpm,ibi_ms\n";
+  for (let i = 0; i < rec.nPhy; i++) {
+    t += `${p},${r},${i},${rec.phyT[i].toFixed(2)},${isoAt(rec.phyT[i])},${num(rec.phyHr[i])},${num(rec.phyBr[i])},${num(rec.phyIbi[i])}\n`;
+  }
+  return t;
+}
+function csvMk() {
+  const p = pid(), r = round();
+  let t = "\ufeffparticipant_id,round,marker,timestamp_perf_ms,timestamp_iso\n";
+  rec.markers.forEach(m => { t += `${p},${r},${m.label},${m.t.toFixed(2)},${m.iso}\n`; });
+  return t;
+}
+
+document.getElementById("btnDl").onclick = () => { if (rec.n) saveBlob(csvEeg(), stampName("eeg")); };
+document.getElementById("btnMkDl").onclick = () => { if (rec.markers.length) saveBlob(csvMk(), stampName("markers")); };
+document.getElementById("btnAll").onclick = async () => {
+  if (rec.n) { saveBlob(csvEeg(), stampName("eeg")); await sleep(350); }
+  if (rec.nPpg) { saveBlob(csvPpg(), stampName("ppg")); await sleep(350); }
+  if (rec.nImu) { saveBlob(csvImu(), stampName("imu")); await sleep(350); }
+  if (rec.nPhy) { saveBlob(csvPhy(), stampName("physio")); await sleep(350); }
+  if (rec.markers.length) saveBlob(csvMk(), stampName("markers"));
+  document.getElementById("hint").textContent = "已下載：eeg（腦波）、ppg（光學心率原料）、imu（加速度／呼吸原料）、physio（即時心率與呼吸率）、markers。";
+};
+
+setSt();
+if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+  document.getElementById("hint").innerHTML = '<span class="warn">現在是檔案模式，藍牙會被擋。請雙擊「啟動監測.bat」，用 http://127.0.0.1 開啟。</span>';
+} else if (!muse.bleOk()) {
+  document.getElementById("hint").textContent = "這個瀏覽器沒有 Web Bluetooth。請改用電腦版 Chrome 或 Edge。";
+}
+</script>
+</body>
+</html>

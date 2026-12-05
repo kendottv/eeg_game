@@ -150,8 +150,9 @@ let S={pid:"",round:"",rows:[]};
 function setBar(t){bar.innerHTML=SVG.pet+`<span>${t}</span>`}
 function log(o){S.rows.push(Object.assign({participant_id:S.pid,round:S.round,paper:paperOf(S.round),pack:PACK_ID},o,{timestamp_perf_ms:performance.now().toFixed(1),timestamp_iso:new Date().toISOString()}))}
 function start(){setBar("聽讀小遊戲");S.rows=[];
- app.innerHTML=guide("wave","嗨！我是東吳豆包，今天陪你一起玩。<br>先輸入你的受試者編號吧（不用填名字喔）。")+`<input id="pid" placeholder="例如 P01" value="${S.pid}"><button class="btn o" id="next">${SVG.arrow}下一步</button><div class="small" id="msg"></div><button class="btn sm" id="edit" style="align-self:flex-end">編輯題目（實驗人員）</button>`;
+ app.innerHTML=guide("wave","嗨！我是東吳豆包，今天陪你一起玩。<br>先輸入你的受試者編號吧（不用填名字喔）。")+`<input id="pid" placeholder="例如 P01" value="${S.pid}"><button class="btn o" id="next">${SVG.arrow}下一步</button><div class="small" id="msg"></div><div class="row" style="justify-content:flex-end"><button class="btn sm" id="muse">Muse 2 監測</button><button class="btn sm" id="edit">編輯題目（實驗人員）</button></div>`;
  document.getElementById("edit").onclick=()=>editor();
+ document.getElementById("muse").onclick=()=>{location.href="monitor.html"};
  document.getElementById("next").onclick=()=>{const v=document.getElementById("pid").value.trim();if(!v){document.getElementById("msg").textContent="請先輸入編號";errBeep();return}S.pid=v;pick()}}
 function pick(){setBar("選擇回合");
  const lab=r=>r==="practice"?"練習":roundZh(r);
